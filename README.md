@@ -1,38 +1,90 @@
-# Sonic Refinery — Local Audio Analysis, Stem Mixing & AI Artifact Repair Studio
+<div align="center">
 
-A 100% local, browser-based, non-destructive audio analysis, mastering, stem-splitting, and AI-audio repair workstation built with **React 19**, **TypeScript**, **Web Audio API**, **Web Workers**, **AudioWorklet**, **Essentia.js WASM**, and **ONNX Runtime Web**.
+# Sonic Refinery
 
-No backend, no API keys, and no cloud uploads — all PCM decoding, spectral diagnostics, stem processing, and audio exports run locally in your browser.
+### 100% Local Browser Audio Mastering, 4-Stem Mixing & AI Artifact Repair Studio
+
+*Zero backend. Zero API keys. Zero uploads. Non-destructive PCM analysis, STFT de-resonating, stem separation, loudness-matched A/B/Δ auditioning, and verified WAV/MP3 export — all inside your browser.*
+
+[![Live Web App](https://img.shields.io/badge/Live%20Web%20App-GitHub%20Pages-2563EB?style=for-the-badge&logo=github)](https://rc710056.github.io/sonic-refinery/)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/Open%20in-Codespaces-181717?style=for-the-badge&logo=github)](https://codespaces.new/rc710056/sonic-refinery)
+[![CI & Pages Deploy](https://github.com/rc710056/sonic-refinery/actions/workflows/deploy.yml/badge.svg)](https://github.com/rc710056/sonic-refinery/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
+
+<br/>
+
+![Sonic Refinery Live Walkthrough](docs/media/demo.gif)
+
+**[Try the Live App](https://rc710056.github.io/sonic-refinery/)** · **[Watch Full HD Video (`demo.mp4`)](docs/media/demo.mp4)** · **[Architecture](#architecture)** · **[Quick Start](#quick-start)**
+
+</div>
 
 ---
 
-## Core Capabilities
+## Why Sonic Refinery?
 
-- **100% Local & Non-Destructive**: Original decoded PCM buffers are stored immutably in memory (`bufferRegistry.ts`); all processing runs off the main thread across dedicated Web Workers and an `AudioWorklet`.
-- **Audio Import & Validation**: Drag-and-drop or file picker for **WAV**, **MP3**, and **FLAC** (where browser decoding is supported), with header magic-byte checks, size/duration guards (250 MB / 20 min), and off-thread waveform mipmaps.
-- **Genuine PCM & Musical Analysis (`analysis.worker.ts`, `musical.worker.ts`)**:
-  - Sample Peak, 4x Catmull-Rom estimated True Peak, RMS, Crest Factor, DC offset, and consecutive clipping run detection.
-  - ITU-R BS.1770 K-weighted integrated & short-term loudness variation + compression likelihood indicator.
-  - Windowed Radix-2 FFT (STFT) 7-band energy distribution, Spectral Centroid, Spectral Flux, low-mid buildup, and high-frequency harshness/peakiness.
-  - Stereo correlation, `<120 Hz` sub-bass correlation, stereo width ratio, and L/R channel imbalance (gracefully omitted for mono).
-  - Essentia.js WASM musical extraction, reference track matching, and streaming target loudness checks.
-- **AI-Specific Artifact Audit & Repair (`spectralDeResonator.ts`, `AiArtifactAuditCard.tsx`)**:
-  - Detects narrow metallic comb-resonances and section drift common in AI-generated music and repairs them via an STFT De-Resonator and section leveler.
-- **4-Stem Processing (`stem.worker.ts`, `demucsOnnxRunner.ts`, `hpssSplitter.ts`)**:
-  - Client-side stem separation and per-stem balance/mix adjustments.
-- **Multi-Evidence Diagnostics & Adaptive Refinement (`diagnosticEngine.ts`, `adaptiveEngine.ts`)**:
-  - Corroborated diagnostic findings with Preview, Apply, and Ignore actions.
-  - Conflict-free Auto-Refine mastering chain with Studio Mastering Profiles and numeric Before/After deltas.
-- **DSP Processing Rack (`render.worker.ts`, `dsp.worklet.ts`)**:
-  - Input Trim & DC Blocker, High-Pass & Low-Pass Filters, 4-Band Parametric EQ, Dynamic EQ, Split-Band De-Esser, Conservative Stereo Side Reverb Reducer, Soft-Knee Compressor, Transient & Tone, Analog Color, Stereo Balance, Mid/Side Width with 4th-order Bass-Mono Safety Crossover, Peak Normalizer, Trim/Fade, and Latency-Compensated Lookahead Safety Limiter.
-  - Per-module Solo, Reset, Bypass, and parameter-level Undo/Redo history.
-- **Synchronized A/B/Δ Playback & Verified Export**:
-  - Single-clock dual-stream playback with 18ms crossfading, Delta listen mode, monitor profiles, and optional LUFS loudness matching.
-  - Real-time codec audition (e.g. 128 kbps preview) and export to **WAV** (16/24-bit PCM or 32-bit float) or **MP3** (`@breezystack/lamejs`, 192/256/320 kbps with ID3 tags via `browser-id3-writer`), round-trip `decodeAudioData()` verification, and one-click re-import.
+Paid cloud mastering platforms and stem tools charge monthly subscriptions, upload your unreleased tracks to third-party servers, and rarely fix the **metallic comb-resonances** or **abrupt section loudness jumps** common in AI-generated music.
+
+| Capability | Sonic Refinery | Cloud Mastering SaaS | Traditional DAW |
+| :--- | :---: | :---: | :---: |
+| **Cost** | **Free & Open Source (MIT)** | $10–$30 / mo | Paid license + plugins |
+| **Privacy** | **100% Local Browser RAM** | Uploads audio to cloud | Local |
+| **AI Comb-Resonance Repair** | **STFT De-Resonator + Section Leveler** | Rarely included | Manual surgical EQ |
+| **4-Stem Separation** | **Offline HPSS + Optional ONNX HT-Demucs** | Paywalled | Separate tool required |
+| **Pre-Publish Streaming Check** | **Spotify, Apple, YouTube, SoundCloud** | Limited | External metering plugins |
+| **Setup Time** | **0 sec (works in browser)** | Account + upload | Heavy install |
+
+---
+
+## Feature Tour
+
+### 1. AI Artifact Audit, Musical Telemetry & Mastering Profiles
+Automatically scans decoded PCM off-thread with **Essentia.js WASM** (BPM, musical key, tuning, EBU R128 LRA) and detects narrow metallic comb-resonances, low-mid mud, sub-bass phase issues, and abrupt section level jumps — then repairs them in one click with numeric Before/After deltas.
+
+![AI Artifact Audit and Studio Mastering Console](docs/media/02-master-ai-repair.png)
+
+### 2. Live Spectrum & Corrective EQ Rack
+Inspect the **Original vs. Refined** 20 Hz–20 kHz spectrum overlaid with your live EQ response curve. Includes 4-band Parametric EQ, Dynamic EQ, STFT Spectral De-Resonator, Split-Band De-Esser, Soft-Knee Compressor, Analog Color, Stereo Mid/Side Width with 120 Hz bass-mono safety lock, and Latency-Compensated Lookahead Limiter.
+
+![Live Spectrum and Corrective EQ](docs/media/03-eq-spectrum.png)
+
+### 3. Local 4-Stem Separation & Surgical Stem Mix
+Split tracks locally into **Vocals / Lead**, **Drums / Transients**, **Bass / Sub**, and **Other / Harmony** using instant offline HPSS + Mid/Side separation (with lossless residual reconstruction) or load a local **HT-Demucs `.onnx`** model via `onnxruntime-web`, then route stem levels directly into the mastering chain.
+
+![Local 4-Stem Separation Mixer](docs/media/04-ai-stems.png)
+
+### 4. Commercial Reference Matching, Auto-Trim & Streaming Target Alignment
+Upload any commercial reference track to compute a 7-band tonal delta match, auto-trim dead intro/outro silence with cosine S-curve fades, and align levels to **Spotify / Tidal (`-14 LUFS`)**, **Apple Music (`-16 LUFS`)**, **YouTube (`-14 LUFS`)**, or **SoundCloud (`-9.5 LUFS`)**.
+
+![Pre-Publish Reference Match and Streaming Checker](docs/media/05-prepublish-streaming.png)
+
+### 5. Lossy Codec Audition, Delta A/B/Δ & Verified Export
+Audition how your master survives **128 kbps MP3 / AAC** streaming compression before exporting, switch seamlessly between **A (Original)**, **B (Refined)**, and **Δ (Difference)** with loudness matching, embed **ID3 metadata / cover art**, or run **EP / Album Batch Cohesion** across multiple tracks.
+
+![Verified Export and Before/After Metrics](docs/media/06-verified-export.png)
+
+---
+
+## Architecture
+
+All heavy DSP, FFT, WASM, and export encoding runs off the main UI thread in **6 dedicated Web Workers** + an **AudioWorklet** while keeping original PCM buffers immutable:
+
+```mermaid
+flowchart LR
+    UI["React 19 + Zustand Studio Cockpit"] --> REG["Immutable PCM Buffer Registry"]
+    REG --> W1["analysis.worker.ts (BS.1770 LUFS, True Peak, FFT)"]
+    REG --> W2["musical.worker.ts (Essentia.js WASM Key / BPM / LRA)"]
+    REG --> W3["stem.worker.ts (HPSS + ONNX HT-Demucs)"]
+    REG --> W4["render.worker.ts (Non-Destructive DSP Chain)"]
+    UI --> AW["dsp.worklet.ts + Single-Clock A/B/Δ Transport"]
+    W4 --> EXP["mp3Export.worker.ts / WAV Encoder + ID3 + Decode Verify"]
+```
 
 ---
 
 ## Quick Start
+
+Run it immediately via **[GitHub Pages](https://rc710056.github.io/sonic-refinery/)**, **[GitHub Codespaces](https://codespaces.new/rc710056/sonic-refinery)**, or locally:
 
 ```bash
 git clone https://github.com/rc710056/sonic-refinery.git
@@ -41,30 +93,30 @@ npm install
 npm run dev
 ```
 
-## Scripts
+### Available Commands
 
 ```bash
 npm run dev       # Start local Vite dev server
 npm run build     # Type-check (tsc) and build production bundle
-npm test          # Run Vitest unit & DSP/analysis/export test suite
-npm run test:e2e  # Run Playwright Chromium end-to-end verification
+npm test          # Run Vitest unit & DSP/analysis/export suite (49 tests)
+npm run test:e2e  # Run Playwright Chromium E2E suite (10 end-to-end specs)
 ```
 
 ---
 
 ## Tech Stack
 
-- **UI & State:** React 19, TypeScript, Zustand, Lucide React
+- **Frontend & State:** React 19, TypeScript, Zustand, Lucide React
 - **Audio & DSP:** Web Audio API, AudioWorklet, 6 Web Workers, Essentia.js (`essentia.js`), ONNX Runtime Web (`onnxruntime-web`), `@ffmpeg/ffmpeg`, `@breezystack/lamejs`, `browser-id3-writer`, `music-metadata`
 - **Build & QA:** Vite 8, Vitest 5, Playwright
 
 ## Known Browser & DSP Limitations
 
-- **FLAC Decoding**: Relies on the browser's native `AudioContext.decodeAudioData()` codec support; exotic bit depths or non-standard metadata chunks may fail browser decoding.
-- **Reverb Reduction Scope**: Implemented conservatively as frequency-weighted Mid/Side ambient attenuation (`>350 Hz` uncorrelated Side energy). It does not remove reverb on mono tracks or center-panned dry/wet mixtures.
-- **Clipped Peak Reconstruction**: Hard-clipped waveforms cannot be mathematically restored to their original unclipped peaks; the studio reduces headroom, tames harshness, and prevents further downstream clipping.
-- **Memory Bounds**: Large files (`>250 MB` or `>20 min` decoded PCM) are blocked to prevent browser tab out-of-memory errors.
+- **FLAC Decoding:** Relies on the browser's native `AudioContext.decodeAudioData()` codec support; exotic bit depths or non-standard metadata chunks may fail browser decoding.
+- **Reverb Reduction Scope:** Implemented conservatively as frequency-weighted Mid/Side ambient attenuation (`>350 Hz` uncorrelated Side energy). It does not remove reverb on mono tracks or center-panned dry/wet mixtures.
+- **Clipped Peak Reconstruction:** Hard-clipped waveforms cannot be mathematically restored to their original unclipped peaks; the studio reduces headroom, tames harshness, and prevents further downstream clipping.
+- **Memory Bounds:** Large files (`>250 MB` or `>20 min` decoded PCM) are blocked to prevent browser tab out-of-memory errors.
 
 ## License
 
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE).
